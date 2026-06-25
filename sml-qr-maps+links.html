@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Google Maps QR Generator</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f5f5f3;
+      color: #111;
+      min-height: 100vh;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 2rem 1rem;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 560px;
+    }
+
+    h1 {
+      font-size: 22px;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .subtitle {
+      font-size: 14px;
+      color: #666;
+      margin-bottom: 1.5rem;
+    }
+
+    .card {
+      background: #fff;
+      border: 1px solid #e0e0dc;
+      border-radius: 12px;
+      padding: 1.25rem;
+      margin-bottom: 1rem;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 1.25rem;
+    }
+
+    .tab {
+      padding: 6px 14px;
+      border: 1px solid #d0d0cb;
+      border-radius: 8px;
+      font-size: 13px;
+      cursor: pointer;
+      background: transparent;
+      color: #555;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .tab.active {
+      background: #111;
+      color: #fff;
+      border-color: #111;
+    }
+
+    .tab:hover:not(.active) {
+      background: #f0f0ed;
+    }
+
+    .field { margin-bottom: 14px; }
+
+    label {
+      display: block;
+      font-size: 13px;
+      color: #555;
+      margin-bottom: 5px;
+    }
+
+    input[type="text"],
+    input[type="number"],
+    textarea {
+      width: 100%;
+      padding: 9px 12px;
+      border: 1px solid #d0d0cb;
+      border-radius: 8px;
+      font-size: 14px;
+      background: #fafaf8;
+      color: #111;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    input:focus, textarea:focus {
+      border-color: #888;
+      background: #fff;
+    }
+
+    textarea { resize: vertical; min-height: 72px; }
+
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+    .hint {
+      font-size: 12px;
+      color: #999;
+      margin-top: 5px;
+      line-height: 1.4;
+    }
+
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    input[type="range"] {
+      flex: 1;
+      accent-color: #111;
+    }
+
+    .slider-val {
+      font-size: 13px;
+      color: #555;
+      min-width: 48px;
+      text-align: right;
+    }
+
+    .btn-generate {
+      width: 100%;
+      padding: 11px;
+      background: #111;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 15px;
+      font-weight: 500;
+      cursor: pointer;
+      margin-top: 4px;
+      transition: opacity 0.15s;
+    }
+
+    .btn-generate:hover { opacity: 0.82; }
+
+    #qr-section { display: none; }
+    #qr-section.show { display: block; }
+
+    .qr-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      padding: 1rem 0;
+    }
+
+    #qr-canvas {
+      border: 1px solid #e0e0dc;
+      border-radius: 8px;
+      display: block;
+    }
+
+    .qr-label {
+      font-size: 16px;
+      font-weight: 600;
+      text-align: center;
+    }
+
+    .url-box {
+      font-size: 11px;
+      color: #888;
+      word-break: break-all;
+      text-align: center;
+      padding: 8px 12px;
+      background: #f5f5f3;
+      border-radius: 8px;
+      border: 1px solid #e0e0dc;
+      width: 100%;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      width: 100%;
+      flex-wrap: wrap;
+    }
+
+    .btn-outline {
+      flex: 1;
+      min-width: 100px;
+      padding: 9px 10px;
+      border: 1px solid #d0d0cb;
+      border-radius: 8px;
+      background: #fff;
+      color: #111;
+      font-size: 13px;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .btn-outline:hover { background: #f5f5f3; }
+
+    .divider {
+      border: none;
+      border-top: 1px solid #e0e0dc;
+      margin: 1rem 0;
+    }
+
+    @media (max-width: 480px) {
+      .row2 { grid-template-columns: 1fr; }
+      .tabs { flex-wrap: wrap; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <h1>Google Maps QR Generator</h1>
+  <p class="subtitle">Scan → Google Maps opens → directions to your location</p>
+
+  <div class="card">
+    <!-- Tabs -->
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('coords', this)">Coordinates</button>
+      <button class="tab" onclick="switchTab('address', this)">Address / Place</button>
+      <button class="tab" onclick="switchTab('pluscode', this)">Plus code</button>
+      <button class="tab" onclick="switchTab('link', this)">Link</button>
+    </div>
+
+    <!-- Coordinates tab -->
+    <div id="tab-coords">
+      <div class="row2">
+        <div class="field">
+          <label for="lat">Latitude</label>
+          <input type="text" id="lat" placeholder="e.g. 19.0760" />
+        </div>
+        <div class="field">
+          <label for="lng">Longitude</label>
+          <input type="text" id="lng" placeholder="e.g. 72.8777" />
+        </div>
+      </div>
+      <p class="hint">Tip: open Google Maps → right-click any spot → the lat/lng appears at the top. Click it to copy.</p>
+    </div>
+
+    <!-- Address tab -->
+    <div id="tab-address" style="display:none">
+      <div class="field">
+        <label for="address">Address or place name</label>
+        <textarea id="address" placeholder="e.g. Gateway of India, Mumbai, India"></textarea>
+      </div>
+    </div>
+
+    <!-- Plus code tab -->
+    <div id="tab-pluscode" style="display:none">
+      <div class="field">
+        <label for="pluscode">Plus code</label>
+        <input type="text" id="pluscode" placeholder="e.g. 7JVW+R2 Mumbai" />
+        <p class="hint">Find it: Google Maps → tap a location → Share → copy the plus code shown.</p>
+      </div>
+    </div>
+
+    <!-- Link tab -->
+    <div id="tab-link" style="display:none">
+      <div class="field">
+        <label for="link-url">URL</label>
+        <input type="text" id="link-url" placeholder="e.g. https://yoursite.com or https://wa.me/91XXXXXXXXXX" />
+        <p class="hint">Paste any link — website, WhatsApp, Instagram, app deep link, anything.</p>
+      </div>
+    </div>
+
+    <hr class="divider" />
+
+    <!-- Options -->
+    <div class="field">
+      <label for="qr-label">Label (optional — printed below the QR)</label>
+      <input type="text" id="qr-label" placeholder="e.g. Our Office, Event Venue…" />
+    </div>
+
+    <div class="field">
+      <label>QR size</label>
+      <div class="slider-row">
+        <input type="range" id="qr-size" min="128" max="512" step="64" value="256"
+          oninput="document.getElementById('size-out').textContent = this.value + 'px'" />
+        <span class="slider-val" id="size-out">256px</span>
+      </div>
+    </div>
+
+    <button class="btn-generate" onclick="generate()">Generate QR code</button>
+  </div>
+
+  <!-- Output -->
+  <div class="card" id="qr-section">
+    <div class="qr-wrap">
+      <canvas id="qr-canvas"></canvas>
+      <div id="qr-label-display" class="qr-label" style="display:none"></div>
+      <div class="url-box" id="url-display"></div>
+      <div class="btn-row">
+        <button class="btn-outline" onclick="downloadQR()">⬇ Download PNG</button>
+        <button class="btn-outline" onclick="printQR()">🖨 Print</button>
+        <button class="btn-outline" id="copy-btn" onclick="copyURL()">⎘ Copy link</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- QR library loaded from CDN — works offline after first load.
+     To go fully offline, download qrcode.min.js locally and change the src below. -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+  var currentTab = 'coords';
+  var currentURL = '';
+
+  function switchTab(tab, btn) {
+    currentTab = tab;
+    document.querySelectorAll('.tab').forEach(function(t) { t.classList.remove('active'); });
+    btn.classList.add('active');
+    document.getElementById('tab-coords').style.display   = tab === 'coords'   ? '' : 'none';
+    document.getElementById('tab-address').style.display  = tab === 'address'  ? '' : 'none';
+    document.getElementById('tab-pluscode').style.display = tab === 'pluscode' ? '' : 'none';
+    document.getElementById('tab-link').style.display     = tab === 'link'     ? '' : 'none';
+  }
+
+  function buildURL() {
+    if (currentTab === 'coords') {
+      var lat = document.getElementById('lat').value.trim();
+      var lng = document.getElementById('lng').value.trim();
+      if (!lat || !lng) { alert('Please enter both latitude and longitude.'); return null; }
+      return 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(lat + ',' + lng);
+    }
+    if (currentTab === 'address') {
+      var addr = document.getElementById('address').value.trim();
+      if (!addr) { alert('Please enter an address or place name.'); return null; }
+      return 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(addr);
+    }
+    if (currentTab === 'pluscode') {
+      var pc = document.getElementById('pluscode').value.trim();
+      if (!pc) { alert('Please enter a plus code.'); return null; }
+      return 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(pc);
+    }
+    if (currentTab === 'link') {
+      var link = document.getElementById('link-url').value.trim();
+      if (!link) { alert('Please enter a URL.'); return null; }
+      if (!/^https?:\/\//i.test(link) && !/^[a-z][a-z0-9+\-.]*:\/\//i.test(link)) {
+        link = 'https://' + link;
+      }
+      return link;
+    }
+  }
+
+  function generate() {
+    var url = buildURL();
+    if (!url) return;
+    currentURL = url;
+
+    var size = parseInt(document.getElementById('qr-size').value);
+    var canvas = document.getElementById('qr-canvas');
+    canvas.width = size;
+    canvas.height = size;
+
+    /* QRCode.js renders into a throwaway div, then we copy to our canvas */
+    var tmp = document.createElement('div');
+    document.body.appendChild(tmp);
+    tmp.style.position = 'absolute';
+    tmp.style.left = '-9999px';
+
+    new QRCode(tmp, {
+      text: url,
+      width: size,
+      height: size,
+      correctLevel: QRCode.CorrectLevel.H
+    });
+
+    setTimeout(function() {
+      var src = tmp.querySelector('canvas') || tmp.querySelector('img');
+      var ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, size, size);
+      if (src) {
+        if (src.tagName === 'CANVAS') {
+          ctx.drawImage(src, 0, 0);
+        } else {
+          var img = new Image();
+          img.onload = function() { ctx.drawImage(img, 0, 0, size, size); };
+          img.src = src.src;
+        }
+      }
+      document.body.removeChild(tmp);
+    }, 150);
+
+    document.getElementById('url-display').textContent = url;
+
+    var labelVal = document.getElementById('qr-label').value.trim();
+    var labelEl  = document.getElementById('qr-label-display');
+    if (labelVal) { labelEl.textContent = labelVal; labelEl.style.display = ''; }
+    else          { labelEl.style.display = 'none'; }
+
+    var section = document.getElementById('qr-section');
+    section.classList.add('show');
+    setTimeout(function() { section.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }, 160);
+  }
+
+  function buildPrintCanvas(callback) {
+    var src    = document.getElementById('qr-canvas');
+    var size   = src.width;
+    var label  = document.getElementById('qr-label').value.trim();
+    var pad    = 40;
+    var labelH = label ? 48 : 0;
+
+    var out = document.createElement('canvas');
+    out.width  = size + pad * 2;
+    out.height = size + pad * 2 + labelH;
+
+    var ctx = out.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, out.width, out.height);
+    ctx.drawImage(src, pad, pad, size, size);
+
+    if (label) {
+      ctx.fillStyle = '#111111';
+      ctx.font = '600 18px -apple-system, BlinkMacSystemFont, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(label, out.width / 2, size + pad + 34);
+    }
+    callback(out, label);
+  }
+
+  function downloadQR() {
+    buildPrintCanvas(function(canvas, label) {
+      var a = document.createElement('a');
+      a.download = (label || 'location') + '-qr.png';
+      a.href = canvas.toDataURL('image/png');
+      a.click();
+    });
+  }
+
+  function printQR() {
+    buildPrintCanvas(function(canvas, label) {
+      var dataURL = canvas.toDataURL('image/png');
+      var w = window.open('', '_blank');
+      w.document.write(
+        '<!DOCTYPE html><html><head><title>QR — ' + (label || 'location') + '</title>' +
+        '<style>body{margin:0;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;background:#fff;font-family:sans-serif;}' +
+        'img{max-width:90vw;}p{font-size:18px;font-weight:600;margin:12px 0 4px;}small{color:#888;font-size:11px;word-break:break-all;max-width:480px;text-align:center;}' +
+        '@media print{@page{margin:1cm;}}</style></head><body>' +
+        '<img src="' + dataURL + '" />' +
+        (label ? '<p>' + label + '</p>' : '') +
+        '<small>' + currentURL + '</small>' +
+        '<script>window.onload=function(){window.print();}<\/script>' +
+        '</body></html>'
+      );
+      w.document.close();
+    });
+  }
+
+  function copyURL() {
+    navigator.clipboard.writeText(currentURL).then(function() {
+      var btn = document.getElementById('copy-btn');
+      btn.textContent = '✓ Copied!';
+      setTimeout(function() { btn.textContent = '⎘ Copy link'; }, 2000);
+    }).catch(function() {
+      prompt('Copy this link:', currentURL);
+    });
+  }
+</script>
+</body>
+</html>
